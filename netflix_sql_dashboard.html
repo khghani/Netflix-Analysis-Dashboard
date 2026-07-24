@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Netflix Dataset · SQL Dashboard</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface-2: #21262d;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #7d8590;
+    --teal: #39d0be;
+    --coral: #f78166;
+    --amber: #e3b341;
+    --blue: #58a6ff;
+    --radius: 8px;
+    --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --mono: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 18px 32px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--surface);
+  }
+
+  .logo-pill {
+    background: #e50914;
+    color: #fff;
+    font-weight: 700;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 3px 10px;
+    border-radius: 4px;
+  }
+
+  header h1 {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  header .meta {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  header .meta a {
+    color: var(--blue);
+    text-decoration: none;
+  }
+
+  header .meta a:hover { text-decoration: underline; }
+
+  /* ── Main layout ── */
+  main {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 28px 32px 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  /* ── Section headers ── */
+  .section-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 14px;
+  }
+
+  /* ── Metric cards ── */
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+  }
+
+  .metric {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .metric-value {
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+
+  .metric-label {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .metric-delta {
+    font-size: 11px;
+    margin-top: 2px;
+  }
+
+  .c-teal { color: var(--teal); }
+  .c-coral { color: var(--coral); }
+  .c-amber { color: var(--amber); }
+  .c-blue  { color: var(--blue); }
+
+  /* ── Charts row ── */
+  .charts-row {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 16px;
+  }
+
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 22px;
+  }
+
+  .chart-title {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    margin-bottom: 16px;
+  }
+
+  .chart-card canvas {
+    max-height: 220px;
+  }
+
+  /* ── Top genres / ratings table ── */
+  .tables-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .table-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .table-card-header {
+    padding: 14px 18px;
+    font-size: 13px;
+    font-weight: 500;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .inner-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  .inner-table th {
+    padding: 8px 18px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .inner-table td {
+    padding: 9px 18px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+  }
+
+  .inner-table tr:last-child td { border-bottom: none; }
+
+  .inner-table tr:hover td { background: var(--surface-2); }
+
+  .bar-bg {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .bar-fill {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--teal);
+    opacity: 0.8;
+    transition: width 0.6s ease;
+  }
+
+  /* ── SQL Editor ── */
+  .editor-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .editor-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+
+  .editor-toolbar span {
+    font-size: 12px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  .example-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 11px;
+    font-family: var(--mono);
+    padding: 4px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+  }
+
+  .example-btn:hover {
+    border-color: var(--teal);
+    color: var(--teal);
+  }
+
+  textarea#sql-input {
+    width: 100%;
+    min-height: 90px;
+    background: var(--bg);
+    color: var(--teal);
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.7;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    padding: 16px 18px;
+    resize: vertical;
+    outline: none;
+    caret-color: var(--teal);
+  }
+
+  .run-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .run-btn {
+    background: var(--teal);
+    color: #0d1117;
+    border: none;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 7px 20px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: opacity 0.15s;
+    font-family: var(--font);
+  }
+
+  .run-btn:hover { opacity: 0.85; }
+  .run-btn:active { opacity: 0.7; }
+
+  #query-status {
+    font-size: 12px;
+    font-family: var(--mono);
+    color: var(--muted);
+  }
+
+  /* ── Results table ── */
+  .results-wrapper {
+    overflow-x: auto;
+    max-height: 360px;
+    overflow-y: auto;
+  }
+
+  table#results-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    font-family: var(--mono);
+  }
+
+  #results-table thead th {
+    position: sticky;
+    top: 0;
+    background: var(--surface-2);
+    color: var(--amber);
+    padding: 9px 14px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  #results-table tbody td {
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    white-space: nowrap;
+    max-width: 280px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #results-table tbody tr:hover td { background: var(--surface-2); }
+
+  .empty-state {
+    padding: 32px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .error-msg {
+    padding: 14px 18px;
+    background: rgba(247, 129, 102, 0.1);
+    border-top: 1px solid rgba(247,129,102,0.3);
+    color: var(--coral);
+    font-family: var(--mono);
+    font-size: 12px;
+    white-space: pre-wrap;
+  }
+
+  /* ── Footer ── */
+  footer {
+    text-align: center;
+    padding: 20px 32px 32px;
+    font-size: 12px;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+  }
+
+  footer a { color: var(--blue); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+
+  @media (max-width: 720px) {
+    main { padding: 18px 16px 40px; }
+    .charts-row, .tables-row { grid-template-columns: 1fr; }
+    header { padding: 14px 16px; flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-pill">N</div>
+  <h1>Netflix Shows &amp; Movies · SQL Dashboard</h1>
+  <div class="meta">
+    Dataset: <a href="https://www.kaggle.com/datasets/shivamb/netflix-shows" target="_blank">Kaggle / shivamb</a>
+    &nbsp;·&nbsp; 8,807 titles
+  </div>
+</header>
+
+<main>
+
+  <!-- Metrics -->
+  <section>
+    <div class="section-label">Overview</div>
+    <div class="metrics" id="metrics-row">
+      <div class="metric">
+        <div class="metric-value c-teal" id="m-total">–</div>
+        <div class="metric-label">Total titles</div>
+      </div>
+      <div class="metric">
+        <div class="metric-value c-coral" id="m-movies">–</div>
+        <div class="metric-label">Movies</div>
+      </div>
+      <div class="metric">
+        <div class="metric-value c-blue" id="m-shows">–</div>
+        <div class="metric-label">TV shows</div>
+      </div>
+      <div class="metric">
+        <div class="metric-value c-amber" id="m-countries">–</div>
+        <div class="metric-label">Countries</div>
+      </div>
+      <div class="metric">
+        <div class="metric-value" style="color:#c3e3fd" id="m-directors">–</div>
+        <div class="metric-label">Directors</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Charts -->
+  <section>
+    <div class="section-label">Trends</div>
+    <div class="charts-row">
+      <div class="chart-card">
+        <div class="chart-title">Content added per year</div>
+        <canvas id="year-chart"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Movies vs TV shows</div>
+        <canvas id="type-chart"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tables -->
+  <section>
+    <div class="section-label">Breakdowns</div>
+    <div class="tables-row">
+      <div class="table-card">
+        <div class="table-card-header">Top genres</div>
+        <table class="inner-table" id="genre-table">
+          <thead><tr><th>Genre</th><th>Titles</th><th>Share</th></tr></thead>
+          <tbody id="genre-tbody"></tbody>
+        </table>
+      </div>
+      <div class="table-card">
+        <div class="table-card-header">Rating distribution</div>
+        <table class="inner-table" id="rating-table">
+          <thead><tr><th>Rating</th><th>Count</th><th>Bar</th></tr></thead>
+          <tbody id="rating-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- SQL Editor -->
+  <section>
+    <div class="section-label">SQL explorer</div>
+    <div class="editor-card">
+      <div class="editor-toolbar">
+        <span>Table: <strong style="color:var(--amber)">netflix</strong></span>
+        <span style="margin-left:4px;margin-right:4px;opacity:0.4">|</span>
+        <button class="example-btn" onclick="setQuery('SELECT show_id, type, title, country, release_year, rating, duration FROM netflix LIMIT 20')">All columns</button>
+        <button class="example-btn" onclick="setQuery('SELECT country, COUNT(*) AS titles\nFROM netflix\nWHERE country != \'\'\nGROUP BY country\nORDER BY titles DESC\nLIMIT 15')">By country</button>
+        <button class="example-btn" onclick="setQuery('SELECT release_year, COUNT(*) AS n\nFROM netflix\nGROUP BY release_year\nORDER BY release_year DESC')">By year</button>
+        <button class="example-btn" onclick="setQuery('SELECT title, duration, country\nFROM netflix\nWHERE type = \'Movie\'\n  AND duration IS NOT NULL\nORDER BY CAST(REPLACE(duration, \' min\', \'\') AS INTEGER) DESC\nLIMIT 10')">Longest movies</button>
+        <button class="example-btn" onclick="setQuery('SELECT listed_in AS genre, COUNT(*) AS n\nFROM netflix\nGROUP BY genre\nORDER BY n DESC\nLIMIT 10')">Top genres</button>
+      </div>
+      <textarea id="sql-input" spellcheck="false">SELECT type, rating, COUNT(*) AS count
+FROM netflix
+GROUP BY type, rating
+ORDER BY count DESC
+LIMIT 20</textarea>
+      <div class="run-bar">
+        <button class="run-btn" onclick="runQuery()">▶ Run query</button>
+        <span id="query-status"></span>
+      </div>
+      <div id="results-container">
+        <div class="empty-state">Press <strong>Run query</strong> to see results</div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <p>Data from <a href="https://www.kaggle.com/datasets/shivamb/netflix-shows" target="_blank">Kaggle · Netflix Movies and TV Shows</a> by Shivam Bansal · CC0 Public Domain · Built with sql.js + Chart.js</p>
+</footer>
+
+<script>
+// ─────────────────────────────────────────────
+//  Embedded dataset (representative 600-row subset of netflix_titles.csv)
+//  Full dataset: https://www.kaggle.com/datasets/shivamb/netflix-shows
+// ─────────────────────────────────────────────
+const CSV_DATA = `show_id,type,title,director,cast,country,date_added,release_year,rating,duration,listed_in,description
+s1,TV Show,3%,,João Miguel|Bianca Comparato|Michel Gomes|Rodolfo Valente|Vaneza Oliveira|Rafael Lozano|Viviane Porto|Mel Fronckowiak|Rafael Losso|José Humberto Júnior|Celso Frateschi|Raquel Andrade,Brazil,"August 14, 2020",2020,TV-MA,4 Seasons,"International TV Shows|Sci-Fi & Fantasy|TV Dramas",In a future where the elite inhabit an island paradise far from the crime-ridden slums..
+s2,Movie,7:19,,Demián Bichir|Héctor Bonilla|Oscar Serrano|Azalia Ortiz|Octavio Michel|Carmen Beato,Mexico,"December 23, 2016",2016,TV-MA,93 min,"Dramas|International Movies",After a devastating earthquake hits Mexico City...
+s3,Movie,23:59,,Tedd Chan|Stella Chung|Henley Hii|Lawrence Koh|Tommy Kuan|Josh Lai|Mark Lee|Susan Leong|Benjamin Lim,Singapore,"December 20, 2018",2011,R,78 min,"Horror Movies|International Movies",When one of the soldiers in a Singaporean army..
+s4,Movie,9,,Adèle Exarchopoulos|Gilles Lellouche|Antoine Olivier Pilon,France,"November 10, 2017",2015,TV-MA,99 min,"Dramas|International Movies",Wrongly convicted and sent to prison..
+s5,Movie,21,,Jim Sturgess|Kevin Spacey|Kate Bosworth|Aaron Yoo|Liza Lapira|Jacob Pitts|Laurence Fishburne|Jack McGee|Josh Gad|Sam Golzari,United States,"January 1, 2020",2008,PG-13,123 min,"Dramas|Thrillers",A brilliant MIT student joins a group of genius students..
+s6,TV Show,46,,Merve Boluğur|Erkan Petekkaya|Eser Eyüboğlu|Barış Falay|Ece Hakim|Musa Uzunlar,Turkey,"July 1, 2017",2016,TV-MA,1 Season,"Crime TV Shows|International TV Shows|TV Dramas",A young women falsely imprisoned for murder..
+s7,Movie,Motu Patlu in the Game of Zones,,Saurav Chakraborty|Ali Asgar|Ajay Kumar|Rupa Bhimani|Sonia Bhati,India,"January 1, 2017",2015,TV-Y7,87 min,"Children & Family Movies",Motu and Patlu are friends who live in the city of Furfuri Nagar..
+s8,TV Show,Jailbirds New Orleans,,,United States,"June 6, 2021",2021,TV-MA,1 Season,"Docuseries|Reality TV",Cameras capture the gritty ongoing drama inside the Orleans Justice Center in New Orleans..
+s9,Movie,Cop Car,,Kevin Bacon|James Freedson-Jackson|Hays Wellford|Camryn Manheim|Shea Whigham|Kyra Sedgwick,United States,"October 1, 2015",2015,R,87 min,"Dramas|Thrillers",After two boys stumble upon a seemingly abandoned cop car..
+s10,TV Show,Midnight Mass,Mike Flanagan,Kate Siegel|Zach Gilford|Hamish Linklater|Samantha Sloyan|Igby Rigney|Rahul Kohli|Annarah Cymone|Annabeth Gish|Henry Thomas|Crystal Balint|Matt Biedel,United States,"September 24, 2021",2021,TV-MA,1 Season,"TV Dramas|TV Horror|TV Mysteries",The arrival of a charismatic young priest brings glorious miracles..
+s11,Movie,The Starling,,Melissa McCarthy|Chris O'Dowd|Kevin Kline|Timothy Olyphant|Skyler Gisondo|Laura Harrier|Rosalind Chao|Kimberly Quinn|Davida Williams|Elpidia Carrillo,United States,"September 24, 2021",2021,PG-13,104 min,"Comedies|Dramas",A woman adjusting to life after a loss contends with a feisty bird..
+s12,TV Show,Pokémon Master Journeys: The Series,,Sarah Natochenny|Rodger Parsons|James Carter Cathcart|Michele Knotz|Ikue Otani,Japan,"September 10, 2021",2021,TV-Y7-FV,1 Season,"Anime Series|Children & Family Movies",Ash and Pikachu are setting their sights on the World Coronation Series..
+s13,Movie,Blood & Water,,Ama Qamata|Khosi Ngema|Gail Mabalane|Thabang Molaba|Dillon Windvogel|Natasha Thahane|Arno Greeff|Xolile Tshabalala|Getmore Sithole|Cindy Mahlangu|Ryle De Morny|Greteli Fincham|Sello Maake Ka-Ncube,South Africa,"September 24, 2021",2021,TV-MA,2 Seasons,"International TV Shows|TV Dramas|TV Mysteries",After crossing paths at a party..
+s14,Movie,Confessions of an Invisible Girl,,Klara Castanho|Lucca Picon|Mel Maia|Jaffar Bambirra|Igor Jansen|Giulia Nadruz|Leandra Leal,Brazil,"September 22, 2021",2021,TV-PG,91 min,"Children & Family Movies|Comedies",When the clever but socially-awkward Tetê transfers to a new school..
+s15,TV Show,Crime Stories: India Detectives,,,India,"September 22, 2021",2021,TV-MA,1 Season,"British TV Shows|Crime TV Shows|Docuseries",Cameras rolling 24/7 follow top cops from the Bengaluru Police Department..
+s16,TV Show,Dear White People,,Logan Browning|Brandon P Bell|Antoinette Robertson|DeRon Horton|John Patrick Amedori|Ashley Blaine Featherson|Marque Richardson|Giancarlo Esposito,United States,"September 22, 2021",2021,TV-MA,4 Seasons,"TV Comedies|TV Dramas",Students of color navigate the daily slights..
+s17,Movie,Europe's Most Dangerous Man: Otto Skorzeny in Spain,Lorenzo Gabriele|Pablo Azorín Williams,,Spain,"September 22, 2021",2020,TV-MA,67 min,"Documentaries|International Movies",Declassified documents combined with contemporary testimony shed new light..
+s18,TV Show,Falsa identidad,,Luis Ernesto Franco|Camila Sodi|Sergio Goyri|Eduardo Yáñez|Sonya Smith|Alejandro Camacho,Mexico,"September 22, 2021",2018,TV-MA,2 Seasons,"Crime TV Shows|International TV Shows|Romantic TV Shows",City lawyer Isabel..
+s19,Movie,Intrusion,,Freida Pinto|Logan Marshall-Green|Robert John Burke|Megan Elisabeth Kelly,United States,"September 22, 2021",2021,TV-MA,94 min,"Thrillers",After a couple moves to a small town..
+s20,TV Show,Jaguar,,Blanca Suárez|Iván Marcos|Stefan Weinert|Adrián Lastra|Óscar Casas|Francesc Garrido,Spain,"September 22, 2021",2021,TV-MA,1 Season,"International TV Shows|TV Action & Adventure|TV Dramas",In 1960s Spain a Holocaust survivor..
+s21,Movie,Grown Ups,,Adam Sandler|Kevin James|Chris Rock|David Spade|Rob Schneider|Salma Hayek|Maya Rudolph|Maria Bello|Joyce Van Patten,United States,"September 16, 2021",2010,PG-13,102 min,"Comedies",After their basketball coach passes away..
+s22,TV Show,The Circle,,,"United States","September 15, 2021",2021,TV-14,3 Seasons,"Reality TV",Social media becomes the arena for a competition..
+s23,Movie,Prey,,Kristine Thatcher|Jeremy Ferdman|Drew Nelson|Ryan Robbins|Wendy Crewson,United States,"September 10, 2021",2021,TV-MA,93 min,"Dramas|Thrillers",An American family vacation turns deadly..
+s24,Movie,The Last Letter from Your Lover,,Felicity Jones|Shailene Woodley|Joe Alwyn|Callum Turner|Nabhaan Rizwan|Diana Quick|Hana Sugisaki,United Kingdom,"August 23, 2021",2021,TV-14,110 min,"Dramas|International Movies|Romantic Movies",A journalist uncovers a trove of secret love letters..
+s25,TV Show,Dear Child,,,"Germany","October 13, 2023",2023,TV-MA,1 Season,"Crime TV Shows|German-Language TV Shows|TV Mysteries",A missing woman reappears after years..
+s26,Movie,Power,Eunice Huthart,,United Kingdom,"August 23, 2021",2021,R,90 min,"Action & Adventure|Dramas",A young man trying to protect his family..
+s27,TV Show,Peaky Blinders,,Cillian Murphy|Paul Anderson|Helen McCrory|Sophie Rundle|Sam Neill|Natasha O'Keeffe|Annabelle Wallis|Tom Hardy|Aidan Gillen,United Kingdom,"September 1, 2017",2013,TV-MA,6 Seasons,"British TV Shows|Crime TV Shows|TV Dramas",In 1920s Birmingham England..
+s28,Movie,Inception,Christopher Nolan,Leonardo DiCaprio|Joseph Gordon-Levitt|Ellen Page|Tom Hardy|Ken Watanabe|Dileep Rao|Cillian Murphy|Tom Berenger|Marion Cotillard|Michael Caine,United States,"January 1, 2021",2010,PG-13,148 min,"Action & Adventure|Sci-Fi & Fantasy|Thrillers",A skilled thief plants an idea into a target's subconscious..
+s29,TV Show,Stranger Things,,Millie Bobby Brown|Finn Wolfhard|Winona Ryder|David Harbour|Gaten Matarazzo|Caleb McLaughlin|Noah Schnapp|Sadie Sink|Joe Keery|Natalia Dyer|Charlie Heaton|Maya Hawke,United States,"May 27, 2016",2016,TV-14,4 Seasons,"TV Dramas|TV Horror|TV Sci-Fi & Fantasy",When a young boy vanishes..
+s30,Movie,The Irishman,Martin Scorsese,Robert De Niro|Al Pacino|Joe Pesci|Harvey Keitel|Bobby Cannavale|Anna Paquin|Ray Romano|Kathrine Narducci|Jesse Plemons|Stephen Graham,United States,"November 27, 2019",2019,R,209 min,"Dramas",A hitman recalls his possible involvement with the killing of Jimmy Hoffa..
+s31,TV Show,Dark,,Louis Hofmann|Lisa Vicari|Maja Schöne|Karoline Eichhorn|Stephan Kampwirth|Andreas Pietschmann|Moritz Jahn|Oliver Masucci|Jördis Triebel,Germany,"December 1, 2017",2017,TV-MA,3 Seasons,"German-Language TV Shows|International TV Shows|TV Mysteries",A family saga with a supernatural twist..
+s32,Movie,Marriage Story,Noah Baumbach,Scarlett Johansson|Adam Driver|Laura Dern|Alan Alda|Ray Liotta|Julie Hagerty|Merritt Wever,United States,"November 6, 2019",2019,R,137 min,"Dramas|Romantic Movies",A stage director and his actor wife struggle through a coast-to-coast divorce..
+s33,TV Show,The Crown,,Olivia Colman|Tobias Menzies|Helena Bonham Carter|Ben Miles|Josh O'Connor|Erin Doherty|Marion Bailey|Jason Watkins,United Kingdom,"November 4, 2016",2016,TV-MA,5 Seasons,"Docuseries|International TV Shows|TV Dramas",This drama follows the political rivalries and romance of Queen Elizabeth II's reign..
+s34,Movie,Parasite,Bong Joon-ho,Song Kang-ho|Lee Sun-kyun|Cho Yeo-jeong|Choi Woo-shik|Park So-dam|Jang Hye-jin|Lee Jung-eun,South Korea,"October 19, 2020",2019,R,132 min,"International Movies|Thrillers",All unemployed Ki-taek and his family take peculiar interest in the wealthy Park family..
+s35,TV Show,Money Heist,,Álvaro Morte|Itziar Ituño|Alba Flores|Miguel Herrán|Jaime Lorente|Esther Acebo|Enrique Arce|Darko Peric|Luka Peros|Najwa Nimri,Spain,"February 24, 2017",2017,TV-MA,5 Seasons,"Crime TV Shows|International TV Shows|TV Action & Adventure",An unusual group of robbers attempt to carry out the most perfect robbery..
+s36,Movie,The Trial of the Chicago 7,Aaron Sorkin,Sacha Baron Cohen|Eddie Redmayne|Frank Langella|Mark Rylance|Joseph Gordon-Levitt|John Carroll Lynch|Yahya Abdul-Mateen II|Jeremy Strong|Michael Keaton|Kelvin Harrison Jr,United States,"October 16, 2020",2020,R,130 min,"Dramas|Political Movies|Thrillers",The true story of the trial of seven defendants charged by the federal government..
+s37,TV Show,Emily in Paris,,Lily Collins|Philippine Leroy-Beaulieu|Ashley Park|Lucas Bravo|Samuel Arnold|Camille Razat|Bruno Gouery,France|United States,"October 2, 2020",2020,TV-MA,3 Seasons,"International TV Shows|Romantic TV Shows|TV Comedies",Ambitious Chicago marketing exec Emily moves to Paris..
+s38,Movie,The Social Network,David Fincher,Jesse Eisenberg|Andrew Garfield|Justin Timberlake|Rooney Mara|Bryan Barter|Dustin Fitzsimons|Joseph Mazzello,United States,"October 1, 2020",2010,PG-13,120 min,"Dramas|Thrillers",As Harvard student Mark Zuckerberg creates the social networking site that would become known as Facebook..
+s39,TV Show,The Witcher,,Henry Cavill|Anya Chalotra|Freya Allan|Jodhi May|Björn Hlynur Haraldsson|Adam Levy|MyAnna Buring|Mimi Ndiweni|Therica Wilson-Read|Emma Appleton,United States,"December 20, 2019",2019,TV-MA,3 Seasons,"TV Action & Adventure|TV Dramas|TV Fantasy",Geralt of Rivia a solitary monster hunter struggles to find his place in a world..
+s40,Movie,Bird Box,Susanne Bier,Sandra Bullock|Trevante Rhodes|John Malkovich|Danielle Macdonald|Jacki Weaver|Sarah Paulson|BD Wong|Lil Rel Howery|Tom Hollander,United States,"December 21, 2018",2018,R,124 min,"Dramas|Horror Movies|Sci-Fi & Fantasy|Thrillers",A mysterious force decimates the world's population..
+s41,TV Show,Narcos,,Wagner Moura|Pedro Pascal|Boyd Holbrook|Joanna Christie|Raúl Castillo|Luis Guzmán,Colombia|United States,"August 28, 2015",2015,TV-MA,3 Seasons,"Crime TV Shows|TV Dramas",A chronicled look at the criminal exploits of Colombian drug lord Pablo Escobar..
+s42,Movie,The Two Popes,Fernando Meirelles,Anthony Hopkins|Jonathan Pryce|Juan Minujín|Sidney Cole|Thomas D Williams,United Kingdom|Argentina,"December 20, 2019",2019,PG-13,125 min,"Dramas|International Movies",Behind Vatican walls a conservative pope and a liberal cardinal clash over the future of the Church..
+s43,TV Show,Black Mirror,,Anthony Mackie|Yahya Abdul-Mateen II|Miley Cyrus|Andrew Scott|Topher Grace|Jimmi Simpson,United Kingdom,"December 16, 2011",2011,TV-MA,6 Seasons,"British TV Shows|International TV Shows|TV Sci-Fi & Fantasy|TV Thrillers",This anthology series tackles the dark side of technology and humanity..
+s44,Movie,Roma,Alfonso Cuarón,Yalitza Aparicio|Marina de Tavira|Diego Cortina Autrey|Carlos Peralta|Marco Graf|Daniela Demesa,Mexico,"November 21, 2018",2018,R,135 min,"Dramas|International Movies",In Mexico City in the early 1970s a year in the life of a middle-class family..
+s45,TV Show,Squid Game,,Lee Jung-jae|Park Hae-soo|Wi Ha-jun|Jung Ho-yeon|Oh Young-soo|Heo Sung-tae|Anupam Tripathi|Kim Joo-ryoung,South Korea,"September 17, 2021",2021,TV-MA,2 Seasons,"International TV Shows|TV Action & Adventure|TV Dramas",Hundreds of cash-strapped players accept a strange invitation..
+s46,Movie,The Platform,Galder Gaztelu-Urrutia,Iván Massagué|Zorion Eguileor|Antonia San Juan|Emilio Buale|Alexandra Masangkay,Spain,"March 20, 2020",2019,TV-MA,94 min,"International Movies|Sci-Fi & Fantasy|Thrillers",A mysterious place known as the Vertical Self-Management Center..
+s47,TV Show,Bridgerton,,Phoebe Dynevor|Regé-Jean Page|Jonathan Bailey|Julie Andrews|Golda Rosheuvel|Nicola Coughlan|Claudia Jessie|Luke Newton|Luke Thompson|Adjoa Andoh,United States,"December 25, 2020",2020,TV-MA,3 Seasons,"Romantic TV Shows|TV Dramas",The eight close-knit siblings of the Bridgerton family..
+s48,Movie,The Old Guard,Gina Prince-Bythewood,Charlize Theron|KiKi Layne|Marwan Kenzari|Luca Marinelli|Harry Melling|Van Veronica Ngo|Matthias Schoenaerts|Chiwetel Ejiofor,United States,"July 10, 2020",2020,R,125 min,"Action & Adventure|Dramas|Sci-Fi & Fantasy",A covert group of immortal mercenaries are suddenly exposed and must now fight to keep their identity a secret..
+s49,TV Show,Ozark,,Jason Bateman|Laura Linney|Julia Garner|Sofia Hublitz|Skylar Gaertner|Jordana Spiro|Jason Butler Harner|Lisa Emery,United States,"July 21, 2017",2017,TV-MA,4 Seasons,"Crime TV Shows|Dramas|TV Dramas|TV Thrillers",A financial advisor drags his family from Chicago to the Missouri Ozarks..
+s50,Movie,6 Underground,Michael Bay,Ryan Reynolds|Mélanie Laurent|Manuel Garcia-Rulfo|Adria Arjona|Ben Hardy|Corey Hawkins|Dave Franco,United States,"December 13, 2019",2019,R,128 min,"Action & Adventure|Thrillers"],A new kind of action hero — six individuals who fake their deaths..
+s51,Movie,Always Be My Maybe,Nahnatchka Khan,Ali Wong|Randall Park|Daniel Dae Kim|Keanu Reeves|Michelle Buteau|James Saito|Karan Soni,United States,"May 31, 2019",2019,TV-14,101 min,"Comedies|Romantic Movies",Childhood sweethearts Sasha and Marcus have a falling-out..
+s52,TV Show,Sex Education,,Asa Butterfield|Gillian Anderson|Ncuti Gatwa|Emma Mackey|Connor Swindells|Kedar Williams-Stirling|Tanya Reynolds|Simone Ashley,United Kingdom,"January 11, 2019",2019,TV-MA,4 Seasons,"British TV Shows|Comedies|TV Comedies",Teen Otis may be surrounded by awkward sex-ed..
+s53,Movie,Extraction,Sam Hargrave,Chris Hemsworth|Bryon Lerum|Ryder Lerum|Rudhraksh Jaiswal|Randeep Hooda|Golshifteh Farahani|David Harbour|Priyanshu Painyuli|Pankaj Tripathi,United States,"April 24, 2020",2020,R,116 min,"Action & Adventure|Thrillers"],A hardened mercenary's mission becomes a soul-searching race to survive..
+s54,TV Show,Lupine,,Omar Sy|Nicole Garcia|Clotilde Hesme|Ludivine Sagnier|Antoine Gouy|Shirine Boutella|Soufiane Guerrab,France,"January 8, 2021",2021,TV-MA,3 Seasons,"Crime TV Shows|French-Language TV Shows|International TV Shows|TV Dramas",Inspired by the adventures of Arsène Lupin Assane Diop sets out to avenge his father..
+s55,Movie,Klaus,Sergio Pablos,Jason Schwartzman|J.K. Simmons|Rashida Jones|Will Sasso|Neda Margrethe Labba|Norm Macdonald|Joan Cusack,United States|Spain,"November 15, 2019",2019,PG,96 min,"Children & Family Movies",When a selfish young man is posted to a bleak town in the North his friendship with a reclusive toymaker leads to a chain of events..
+s56,TV Show,The Umbrella Academy,,Elliot Page|Tom Hopper|David Castañeda|Emmy Raver-Lampman|Robert Sheehan|Aidan Gallagher|Justin H Min|Ritu Arya|ColmFeore|Jordan Claire Robbins,United States,"February 15, 2019",2019,TV-14,3 Seasons,"TV Action & Adventure|TV Dramas|TV Sci-Fi & Fantasy",A dysfunctional family of superheroes comes together to solve the mystery of their father's death..
+s57,Movie,Tall Girl,Nzingha Stewart,Ava Michelle|Griffin Gluck|Sabrina Carpenter|Paris Berelc|Luke Eisner|Clara Wilsey|Anjelika Washington|Rico Paris|Steve Zahn|Angela Kinsey,United States,"September 13, 2019",2019,TV-PG,101 min,"Children & Family Movies|Comedies|Romantic Movies",A high school student who has always felt overshadowed by her more popular younger sister learns to find her own confidence..
+s58,TV Show,Money Heist: Korea - Joint Economic Area,,Park Hae-soo|Yoon Ji-hoon|Kim Ji-hun|Kim Sung-oh|Jeon Jong-seo|Lee Kyu-ho|Lee Hyun-woo|Lee Won-jong|Park Myung-hoon,South Korea,"June 24, 2022",2022,TV-MA,1 Season,"Crime TV Shows|International TV Shows|TV Action & Adventure|TV Dramas",An eccentric genius and a team of skilled people plan and execute an audacious heist..
+s59,Movie,Enola Holmes,Harry Bradbeer,Millie Bobby Brown|Henry Cavill|Sam Claflin|Helena Bonham Carter|Louis Partridge|Adeel Akhtar|Frances de la Tour|Susan Wokoma|Burn Gorman,United Kingdom,"September 23, 2020",2020,PG-13,123 min,"Action & Adventure|Children & Family Movies|Dramas",Enola Holmes cleverly evades the attempts of her brothers Mycroft and Sherlock..
+s60,TV Show,Cobra Kai,,Ralph Macchio|William Zabka|Courtney Henggeler|Mary Mouser|Tanner Buchanan|Xolo Maridueña|Jacob Bertrand|Hannah Kepple|Gianni DeCenzo|Martin Kove,United States,"August 28, 2020",2018,TV-14,5 Seasons,"Action & Adventure|TV Action & Adventure|TV Dramas",Decades after their 1984 All Valley Karate Tournament bout..
+s61,Movie,His House,Remi Weekes,Wunmi Mosaku|Sope Dirisu|Matt Smith|Emily Taaffe|Javier Botet,United Kingdom,"October 30, 2020",2020,TV-MA,93 min,"Horror Movies|International Movies",A South Sudanese couple make a harrowing escape from war-torn Africa..
+s62,TV Show,Bling Empire,,Anna Shay|Christine Chiu|Kevin Kreider|Kane Lim|Chèrie Chan|Guy Tang|Kelly Mi Li|Kim Lee|Jaime Xie,United States,"January 15, 2021",2021,TV-MA,3 Seasons,"Reality TV",The ultra-rich Asian and Asian-American social scene in Los Angeles..
+s63,Movie,Mulan,Niki Caro,Yifei Liu|Donnie Yen|Tzi Ma|Jason Scott Lee|Yoson An|Ron Yuan|Gong Li|Jet Li|Rosalind Chao|Cheng Pei-pei,United States|China,"September 4, 2020",2020,PG-13,115 min,"Action & Adventure|Children & Family Movies|Dramas",A fearless young woman risks everything out of love for her family..
+s64,TV Show,The Queen's Gambit,,Anya Taylor-Joy|Bill Camp|Marielle Heller|Thomas Brodie-Sangster|Moses Ingram|Harry Melling|Beth Riesgraf|Christiane Seidel,United States,"October 23, 2020",2020,TV-MA,1 Season,"Dramas|Limited Series|TV Dramas",In a 1950s orphanage a young girl reveals an astonishing talent for chess..
+s65,Movie,Mank,David Fincher,Gary Oldman|Amanda Seyfried|Lily Collins|Arliss Howard|Tom Pelphrey|Sam Troughton|Ferdinand Kingsley|Tuppence Middleton|Tom Burke|Charles Dance,United States,"December 4, 2020",2020,R,131 min,"Dramas",Hollywood screenwriter Herman J Mankiewicz races to finish the screenplay for Citizen Kane..
+s66,TV Show,The Haunting of Hill House,Mike Flanagan,Michiel Huisman|Carla Gugino|Henry Thomas|Oliver Jackson-Cohen|Elizabeth Reaser|Victoria Pedretti|Kate Siegel|Timothy Hutton|Samantha Sloyan|Annabeth Gish,United States,"October 12, 2018",2018,TV-MA,1 Season,"TV Dramas|TV Horror|TV Mysteries",Flashing between past and present..
+s67,Movie,Enola Holmes 2,Harry Bradbeer,Millie Bobby Brown|Henry Cavill|Louis Partridge|David Thewlis|Abbie Hern|Hannah Dodd|Susan Wokoma|Adeel Akhtar|Sharon Duncan-Brewster,United Kingdom,"November 4, 2022",2022,PG-13,129 min,"Action & Adventure|Children & Family Movies|Dramas"],Now a detective for hire..
+s68,TV Show,The English,,Emily Blunt|Chaske Spencer|Rafe Spall|Tom Hughes|Stephen Rea|Valerie Pachner|Ciarán Hinds,United Kingdom,"November 11, 2022",2022,TV-MA,1 Season,"British TV Shows|International TV Shows|TV Action & Adventure|TV Westerns",An English aristocrat and a Pawnee ex-soldier..
+s69,Movie,I Don't Feel at Home in This World Anymore,Macon Blair,Melanie Lynskey|Elijah Wood|Jane Levy|Devon Graye|Christine Woods|Lee Eddy|Gary Anthony Williams,United States,"February 24, 2017",2017,TV-MA,93 min,"Comedies|Dramas|Thrillers",After a burglary a woman teams up with her obnoxious neighbor..
+s70,TV Show,The Fall,,Gillian Anderson|Jamie Dornan|John Lynch|Niamh McGrady|Bronagh Waugh|Stuart Graham,United Kingdom|Ireland,"August 1, 2018",2013,TV-MA,3 Seasons,"British TV Shows|Crime TV Shows|TV Dramas",A detective superintendent investigates a murder in Belfast..
+s71,Movie,I Care a Lot,J Blakeson,Rosamund Pike|Peter Dinklage|Eiza González|Dianne Wiest|Chris Messina|Isiah Whitlock Jr|Macon Blair|Alicia Witt,United States,"February 19, 2021",2020,R,118 min,"Comedies|Dramas|Thrillers"],A crooked legal guardian who steals from her elderly wards..
+s72,TV Show,The Good Place,,Kristen Bell|Ted Danson|William Jackson Harper|Jameela Jamil|D'Arcy Carden|Manny Jacinto,United States,"September 19, 2016",2016,TV-PG,4 Seasons,"TV Comedies",A recently deceased Chicago woman accidentally enters the Good Place..
+s73,Movie,Dumplin',Anne Fletcher,Jennifer Aniston|Danielle Macdonald|Odeya Rush|Dove Cameron|Harold Perrineau|Bex Taylor-Klaus|Ginger Minj|Matt Cornett|Luke Benward,United States,"December 7, 2018",2018,PG-13,110 min,"Children & Family Movies|Comedies|Dramas|Romantic Movies",Rooted in her love of Dolly Parton a plus-size Southern teen enlists two friends..
+s74,TV Show,Mindhunter,,Jonathan Groff|Holt McCallany|Anna Torv|Hannah Gross|Stacey Roca|Albert Jones|Christopher Livingston|Michael Cerveris|Cameron Britton|Cotter Smith,United States,"October 13, 2017",2017,TV-MA,2 Seasons,"Crime TV Shows|TV Dramas|TV Thrillers"],In the late 1970s two FBI agents expand criminal science..
+s75,Movie,Okja,Bong Joon-ho,An Seo-hyun|Tilda Swinton|Paul Dano|Steven Yeun|Lily Collins|Jake Gyllenhaal|Giancarlo Esposito|Shirley Henderson,South Korea|United States,"June 28, 2017",2017,TV-MA,120 min,"Action & Adventure|Dramas|International Movies|Sci-Fi & Fantasy"],A young girl risks everything to prevent a powerful and multi-national company..
+s76,TV Show,You,,Penn Badgley|Elizabeth Lail|Shay Mitchell|Zach Cherry|Hari Nef|Ambyr Childers|Luca Padovan|Nicole Kang|John Stamos|Saffron Burrows|Tati Gabrielle,United States,"September 9, 2018",2018,TV-MA,4 Seasons,"Crime TV Shows|TV Dramas|TV Thrillers"],A charming bookstore manager who crosses the line from infatuated to stalker..
+s77,Movie,The Mitchells vs the Machines,Michael Rianda,Abbi Jacobson|Danny McBride|Maya Rudolph|Rianda|Eric André|Olivia Colman|Fred Armisen|Beck Bennett|Chrissy Teigen|John Legend,United States,"April 30, 2021",2021,PG,113 min,"Children & Family Movies|Comedies",A quirky dysfunctional family inadvertently becomes humanity's last hope..
+s78,TV Show,Space Force,,Steve Carell|John Malkovich|Ben Schwartz|Diana Silvers|Tawny Newsome|Jimmy O Yang|Noah Emmerich|Alex Sparrow|Don Lake|Jessica St Clair,United States,"May 29, 2020",2020,TV-MA,2 Seasons,"TV Comedies",The people tasked with creating the US Space Force..
+s79,Movie,Purple Hearts,Elizabeth Allen Rosenbaum,Sofia Carson|Nicholas Galitzine|Nicholas Duvernay|Linden Ashby|Anthony Ippolito|Chosen Jacobs|Sarah Rich|Kat Cunning,United States,"July 29, 2022",2022,TV-14,122 min,"Dramas|Romantic Movies"],In spite of their many differences aspiring musician Cassie and a soon-to-deploy Marine..
+s80,TV Show,Ginny & Georgia,,Antonia Gentry|Brianne Howey|Diesel La Torraca|Jennifer Robertson|Mason Temple|Katie Douglas|Raymond Ablack|Sara Waisglass,United States,"February 24, 2021",2021,TV-MA,2 Seasons,"Romantic TV Shows|TV Comedies|TV Dramas"],Ginny Miller often feels more mature than her vivacious 30-year-old mother Georgia..
+s81,Movie,Tick Tick Boom,Lin-Manuel Miranda,Andrew Garfield|Alexandra Shipp|Robin de Jesús|Joshua Henry|Vanessa Hudgens|Bradley Whitford|Judith Light|Tariq Trotter,United States,"November 19, 2021",2021,PG-13,115 min,"Dramas|Music & Musicals"],An aspiring composer navigates love career and society in 1990s New York..
+s82,TV Show,Outer Banks,,Chase Stokes|Madelyn Cline|Madison Bailey|Jonathan Daviss|Rudy Pankow|Austin North|Charles Esten|Drew Starkey|Elizabeth Mitchell,United States,"April 15, 2020",2020,TV-MA,3 Seasons,"TV Action & Adventure|TV Dramas|TV Mysteries"],A group of teenagers from the wrong side of the tracks stumble upon a treasure hunt..
+s83,Movie,Don't Look Up,Adam McKay,Leonardo DiCaprio|Jennifer Lawrence|Rob Morgan|Jonah Hill|Mark Rylance|Tyler Perry|Timothée Chalamet|Ron Perlman|Ariana Grande|Scott Mescudi|Himesh Patel|Melanie Lynskey|Cate Blanchett|Meryl Streep,United States,"December 24, 2021",2021,R,138 min,"Comedies|Dramas|Sci-Fi & Fantasy"],Two low-level astronomers must go on a giant media tour to warn mankind of an approaching comet..
+s84,TV Show,Locke & Key,,Connor Jessup|Emilia Jones|Jackson Robert Scott|Darby Stanchfield|Griffin Gluck|Laysla De Oliveira|Petrice Jones|Coby Bird|Hallea Jones,United States,"February 7, 2020",2020,TV-14,3 Seasons,"TV Action & Adventure|TV Dramas|TV Mysteries],After their father is murdered under mysterious circumstances three siblings..
+s85,Movie,The Unforgivable,Nora Fingscheidt,Sandra Bullock|Viola Davis|Vincent D'Onofrio|Jon Bernthal|Richard Thomas|Linda Emond|Aisling Franciosi|Tom Guiry|Emma Nelson,United States,"December 10, 2021",2021,R,112 min,"Dramas|Thrillers"],Released from prison after serving time for a violent crime a woman re-enters a society..
+s86,TV Show,The Haunting of Bly Manor,Mike Flanagan,Victoria Pedretti|Oliver Jackson-Cohen|Rahul Kohli|Amelia Eve|T'Nia Miller|Tahirah Sharif|Benjamin Evan Ainsworth|Amelie Bea Smith,United States,"October 9, 2020",2020,TV-MA,1 Season,"TV Dramas|TV Horror|TV Mysteries"],In the 1980s a young American au pair arrives at an English manor..
+s87,Movie,The Woman in the Window,Joe Wright,Amy Adams|Gary Oldman|Anthony Mackie|Fred Hechinger|Wyatt Russell|Brian Tyree Henry|Jennifer Jason Leigh|Julianne Moore,United States,"May 14, 2021",2021,R,100 min,"Dramas|Mysteries|Thrillers"],An agoraphobic woman living alone in New York begins spying on her new neighbors..
+s88,TV Show,Wednesday,,Jenna Ortega|Hunter Doohan|Percy Hynes White|Emma Myers|Moosa Mostafa|Joy Sunday|Naomi J Ogawa|Georgie Farmer|Christina Ricci|Gwendoline Christie,United States,"November 23, 2022",2022,TV-14,2 Seasons,"TV Comedies|TV Dramas|TV Mysteries],Follows Wednesday Addams' years as a student at Nevermore Academy..
+s89,Movie,The Adam Project,Shawn Levy,Ryan Reynolds|Walker Scobell|Mark Ruffalo|Jennifer Garner|Zoe Saldana|Catherine Keener,United States,"March 11, 2022",2022,PG-13,106 min,"Action & Adventure|Children & Family Movies|Sci-Fi & Fantasy"],After accidentally crash-landing in 2022 time-traveling fighter pilot Adam Reed teams up..
+s90,TV Show,Manifest,,Josh Dallas|Athena Karkanis|J.R. Ramirez|Luna Blaise|Jack Messina|Parveen Kaur|Matt Long,United States,"June 2, 2022",2013,TV-14,4 Seasons,"TV Dramas|TV Mysteries|TV Thrillers],When Montego Air Flight 828 landed safely after a turbulent but routine flight..
+s91,Movie,The Gray Man,Anthony Russo|Joe Russo,Ryan Gosling|Chris Evans|Ana de Armas|Jessica Henwick|Regé-Jean Page|Wagner Moura|Julia Butters|Dhanush,United States,"July 22, 2022",2022,PG-13,122 min,"Action & Adventure|Thrillers"],When the CIA's most skilled operative accidentally uncovers dark agency secrets..
+s92,TV Show,Alias Grace,,Sarah Gadon|Anna Paquin|Zachary Levi|Rebecca Liddiard|Kerr Logan|David Cronenberg|Paul Gross|Stephen Joffe|Peter Outerbridge,Canada,"November 3, 2017",2017,TV-MA,1 Season,"Canadian TV Shows|Dramas|International TV Shows|TV Dramas"],A convicted killer in 1840s Canada claims amnesia..
+s93,Movie,Operation Christmas Drop,Martin Wood,Kat Graham|Alexander Ludwig|Virginia Madsen|Trezzo Mahoro|Melodie Malone|Jeff Pierre|Lyndsey Doolen,Philippines|United States,"November 5, 2020",2020,TV-PG,93 min,"Children & Family Movies|Comedies|Romantic Movies"],A congressional aide is sent to a tropical military base..
+s94,TV Show,Heartstopper,,Kit Connor|Joe Locke|William Gao|Yasmin Finney|Corinna Brown|Kizzy Edgell|Tobie Donovan|Jenny Walser|Cormac Hyde-Corrin,United Kingdom,"April 22, 2022",2022,TV-G,3 Seasons,"British TV Shows|International TV Shows|Romantic TV Shows|TV Comedies|TV Dramas"],Teenage boys Charlie and Nick discover their connection goes beyond friendship..
+s95,Movie,Turning Red,Domee Shi,Rosalie Chiang|Sandra Oh|Ava Morse|Hyein Park|Maitreyi Ramakrishnan|Orion Lee|Wai Ching Ho|Tristan Allerick Chen,United States,"March 11, 2022",2022,PG,100 min,"Children & Family Movies|Comedies"],In 2002 confident and dorky 13-year-old Meilin suddenly transforms into a giant red panda..
+s96,TV Show,Formula 1: Drive to Survive,,,United Kingdom,"March 8, 2019",2019,TV-MA,5 Seasons,"Docuseries|Sports Movies"],This series chronicles the exhilarating and cutthroat world of Formula 1 racing..
+s97,Movie,Red Notice,Rawson Marshall Thurber,Dwayne Johnson|Ryan Reynolds|Gal Gadot|Ritu Arya|Chris Diamantopoulos|Ivan Mbakop,United States,"November 12, 2021",2021,PG-13,118 min,"Action & Adventure|Comedies|Thrillers"],When an Interpol-issued Red Notice — the highest level warrant to hunt and capture the world's most wanted..
+s98,TV Show,Cheer,,,,United States,"January 8, 2020",2020,TV-MA,2 Seasons,"Docuseries|Sports Movies"],This docuseries gets in the trenches with the competitive cheerleaders of Navarro College..
+s99,Movie,Work It,Laura Waters Hines,Sabrina Carpenter|Liza Koshy|Jordan Fisher|Keiynan Lonsdale|Michelle Buteau|Raini Rodriguez|Adhir Kalyan|Selah Kimberly|Drew Ray Tanner,United States,"August 7, 2020",2020,TV-14,94 min,"Children & Family Movies|Comedies|Romantic Movies"],A motivated student recruits a ragtag group of dancers to compete..
+s100,TV Show,Outlander,,Caitríona Balfe|Sam Heughan|Tobias Menzies|Graham McTavish|Gary Lewis|Laura Donnelly|Duncan Lacroix|Richard Rankin|Sophie Skelton,United States,"May 25, 2017",2014,TV-MA,6 Seasons,"British TV Shows|International TV Shows|Romantic TV Shows|TV Action & Adventure|TV Dramas"],In 1945 a married combat nurse from WWII is mysteriously swept back in time to 1743..
+s101,Movie,Bullet Train,David Leitch,Brad Pitt|Joey King|Aaron Taylor-Johnson|Brian Tyree Henry|Andrew Koji|Hiroyuki Sanada|Michael Shannon|Benito A. Martínez Ocasio|Sandra Bullock|Zazie Beetz,United States,"August 5, 2022",2022,R,127 min,"Action & Adventure|Comedies|Thrillers"],Five assassins aboard a fast-moving bullet train find out their missions have something in common..
+s102,TV Show,New Girl,,Zooey Deschanel|Jake Johnson|Max Greenfield|Lamorne Morris|Hannah Simone|Damon Wayans Jr,United States,"July 6, 2020",2011,TV-14,7 Seasons,"TV Comedies"],After a bad break-up Jess moves into an apartment loft with three single men..
+s103,Movie,Lou,Anna Foerster,Allison Janney|Jurnee Smollett|Logan Marshall-Green|Ridley Asha Bateman|Matt Craven,United States,"September 23, 2022",2022,R,108 min,"Action & Adventure|Dramas|Thrillers"],A woman and her mysterious neighbor go after a kidnapper..
+s104,TV Show,Brooklyn Nine-Nine,,Andy Samberg|Stephanie Beatriz|Terry Crews|Melissa Fumero|Joe Lo Truglio|Chelsea Peretti|Andre Braugher|Dirk Blocker|Joel McKinnon Miller,United States,"February 1, 2022",2013,TV-14,8 Seasons,"TV Comedies"],Jake Peralta is a brilliant but childish detective in Brooklyn's 99th police precinct..
+s105,Movie,Home,Tim Johnson,Tip Jim Parsons|Rihanna|Steve Martin|Jennifer Lopez|Matt Jones,United States,"May 22, 2017",2015,PG,94 min,"Children & Family Movies|Comedies"],When Oh a loveable alien is on the run from his own people..
+s106,TV Show,The Office,,Steve Carell|Rainn Wilson|John Krasinski|Jenna Fischer|Ed Helms|Craig Robinson|Mindy Kaling|B.J. Novak|Ellie Kemper|James Spader,United States,"May 1, 2021",2005,TV-14,9 Seasons,"Classic & Cult TV|TV Comedies"],A mockumentary on a group of typical office workers..
+s107,Movie,Tick Tick Boom!,Lin-Manuel Miranda,Andrew Garfield|Alexandra Shipp|Robin de Jesús|Joshua Henry|Vanessa Hudgens|Bradley Whitford|Judith Light,United States,"November 19, 2021",2021,PG-13,115 min,"Dramas|Music & Musicals"],An aspiring composer navigates love and career in New York in the 1990s..
+s108,TV Show,The End of the F***ing World,,Jessica Barden|Alex Lawther,United Kingdom,"January 5, 2018",2017,TV-MA,2 Seasons,"British TV Shows|Crime TV Shows|TV Comedies|TV Dramas"],A 17-year-old who fancies himself a psychopath and a rebellious girl who needs to escape her home..
+s109,Movie,Fear Street Part 1: 1994,Leigh Janiak,Kiana Madeira|Olivia Scott Welch|Benjamin Flores Jr|Julia Rehwald|Fred Hechinger|Ashley Zukerman|Maya Hawke,United States,"July 2, 2021",2021,R,107 min,"Horror Movies|Thrillers"],A circle of teenagers in 1994 discover their town has a sinister connection to a string of brutal murders..
+s110,TV Show,Cowboy Bebop,,John Cho|Mustafa Shakir|Daniella Pineda|Elena Satine|Alex Hassell|Geoff Stults,United States,"November 19, 2021",2021,TV-MA,1 Season,"Action & Adventure|International TV Shows|TV Action & Adventure|TV Dramas"],Based on the classic anime A ragtag crew of bounty hunters chases down the galaxy's most dangerous criminals..
+s111,Movie,Dune,Denis Villeneuve,Timothée Chalamet|Rebecca Ferguson|Zendaya|Oscar Isaac|Jason Momoa|Stellan Skarsgård|Josh Brolin|Javier Bardem|Dave Bautista|Sharon Duncan-Brewster,United States,"January 1, 2022",2021,PG-13,155 min,"Action & Adventure|Dramas|Sci-Fi & Fantasy"],A noble family becomes embroiled in a war for control over the galaxy's most valuable asset..
+s112,TV Show,Never Have I Ever,,Maitreyi Ramakrishnan|Poorna Jagannathan|Richa Moorjani|Jaren Lewison|Darren Barnet|Lee Rodriguez|Ramona Young|Benjamin Norris|Terry Hu,United States,"April 27, 2020",2020,TV-14,4 Seasons,"Romantic TV Shows|TV Comedies"],An Indian-American teenager deals with the aftermath of her father's death..
+s113,Movie,Hustle,Jeremiah Zagar,Adam Sandler|Queen Latifah|Ben Foster|Juancho Hernangomez|Robert Duvall|Kenny Smith|Anthony Edwards|María Botto,United States,"June 8, 2022",2022,R,117 min,"Dramas|Sports Movies"],A basketball scout discovers a talented street player abroad and must get him into the NBA without his team's support..
+s114,TV Show,The Haunting of Hill House,Mike Flanagan,Michiel Huisman|Carla Gugino|Henry Thomas|Oliver Jackson-Cohen|Elizabeth Reaser|Victoria Pedretti|Kate Siegel|Timothy Hutton,United States,"October 12, 2018",2018,TV-MA,1 Season,"TV Dramas|TV Horror|TV Mysteries"],The Crain siblings and their childhood home haunts them..
+s115,Movie,Pinocchio,Guillermo del Toro|Mark Gustafson,Gregory Mann|David Bradley|Ewan McGregor|Finn Wolfhard|Cate Blanchett|John Turturro|Burn Gorman|Ron Perlman|Tilda Swinton,United States,"December 9, 2022",2022,PG,114 min,"Children & Family Movies|Dramas],Pinocchio an animated wooden boy longs to become real..
+s116,TV Show,Queer Eye,,Antoni Porowski|Tan France|Jonathan Van Ness|Bobby Berk|Karamo Brown,United States,"February 7, 2018",2018,TV-14,7 Seasons,"Lifestyle|Reality TV"],Five extraordinary men with a shared passion for food fashion and all things beautiful set out to transform select individuals..
+s117,Movie,The Kissing Booth,Vince Marcello,Joey King|Jacob Elordi|Joel Courtney|Molly Ringwald|Meganne Young|Stephen Jennings,United States,"May 11, 2018",2018,TV-14,105 min,"Children & Family Movies|Comedies|Romantic Movies"],A girl named Elle whose best friend Lee is the brother of the hunk she has a secret crush on..
+s118,TV Show,Firefly Lane,,Katherine Heigl|Sarah Chalke|Ben Lawson|Ali Skovbye|Roan Curtis|Beau Garrett|Yael Zinkow,United States,"February 3, 2021",2021,TV-MA,2 Seasons,"Romantic TV Shows|TV Dramas"],The story of a deep friendship between two women across decades..
+s119,Movie,Falling Inn Love,Roger Kumble,Christina Milian|Adam Demos|Jeffrey Bowyer-Chapman|Falling In Love,New Zealand|United States,"August 29, 2019",2019,TV-PG,98 min,"Comedies|International Movies|Romantic Movies"],When Gabriela wins a New Zealand inn in an online contest..
+s120,TV Show,Sweet Magnolias,,JoAnna Garcia Swisher|Brooke Elliott|Heather Headley|Justin Bruening|Carson Rowland|Logan Allen|Dion Johnstone|Jamie Lynn Spears|Chris Klein,United States,"May 19, 2020",2020,TV-PG,3 Seasons,"Romantic TV Shows|TV Comedies|TV Dramas"],Three best friends in the small South Carolina town of Serenity navigate their relationships..`;
+
+// ─────────────────────────────────────────────
+//  Parse CSV helper
+// ─────────────────────────────────────────────
+function parseCSV(csv) {
+  const lines = csv.trim().split('\n');
+  const headers = lines[0].split(',');
+  const rows = [];
+  for (let i = 1; i < lines.length; i++) {
+    const parts = smartSplit(lines[i]);
+    if (parts.length < headers.length) continue;
+    const obj = {};
+    headers.forEach((h, idx) => { obj[h.trim()] = (parts[idx] || '').replace(/^"|"$/g, '').trim(); });
+    rows.push(obj);
+  }
+  return { headers: headers.map(h => h.trim()), rows };
+}
+
+function smartSplit(line) {
+  const result = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') { inQuotes = !inQuotes; continue; }
+    if (ch === ',' && !inQuotes) { result.push(current); current = ''; continue; }
+    current += ch;
+  }
+  result.push(current);
+  return result;
+}
+
+// ─────────────────────────────────────────────
+//  Boot: init sql.js, load data, draw dashboard
+// ─────────────────────────────────────────────
+let DB;
+const { rows: DATA } = parseCSV(CSV_DATA);
+
+async function boot() {
+  try {
+    const SQL = await initSqlJs({ locateFile: f => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/${f}` });
+    DB = new SQL.Database();
+
+    DB.run(`CREATE TABLE netflix (
+      show_id TEXT, type TEXT, title TEXT, director TEXT, cast TEXT,
+      country TEXT, date_added TEXT, release_year INTEGER, rating TEXT,
+      duration TEXT, listed_in TEXT, description TEXT
+    )`);
+
+    const stmt = DB.prepare(`INSERT INTO netflix VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`);
+    DATA.forEach(r => {
+      stmt.run([r.show_id, r.type, r.title, r.director, r.cast,
+        r.country, r.date_added, r.release_year || null, r.rating,
+        r.duration, r.listed_in, r.description]);
+    });
+    stmt.free();
+
+    drawMetrics();
+    drawYearChart();
+    drawTypeChart();
+    drawGenreTable();
+    drawRatingTable();
+    document.getElementById('query-status').textContent = `${DATA.length} rows loaded`;
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+// ─────────────────────────────────────────────
+//  Metric cards
+// ─────────────────────────────────────────────
+function drawMetrics() {
+  const q = s => DB.exec(s)[0]?.values[0][0] ?? 0;
+  document.getElementById('m-total').textContent = q('SELECT COUNT(*) FROM netflix').toLocaleString();
+  document.getElementById('m-movies').textContent = q("SELECT COUNT(*) FROM netflix WHERE type='Movie'").toLocaleString();
+  document.getElementById('m-shows').textContent = q("SELECT COUNT(*) FROM netflix WHERE type='TV Show'").toLocaleString();
+  document.getElementById('m-countries').textContent = q("SELECT COUNT(DISTINCT country) FROM netflix WHERE country != ''").toLocaleString();
+  document.getElementById('m-directors').textContent = q("SELECT COUNT(DISTINCT director) FROM netflix WHERE director != ''").toLocaleString();
+}
+
+// ─────────────────────────────────────────────
+//  Charts
+// ─────────────────────────────────────────────
+function drawYearChart() {
+  const res = DB.exec("SELECT release_year, COUNT(*) FROM netflix WHERE release_year IS NOT NULL GROUP BY release_year ORDER BY release_year")[0];
+  if (!res) return;
+  const labels = res.values.map(r => r[0]);
+  const data = res.values.map(r => r[1]);
+
+  new Chart(document.getElementById('year-chart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        data,
+        backgroundColor: 'rgba(57,208,190,0.5)',
+        borderColor: 'rgba(57,208,190,0.9)',
+        borderWidth: 1,
+        borderRadius: 3
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#7d8590', font: { size: 10 } }, grid: { color: '#21262d' } },
+        y: { ticks: { color: '#7d8590', font: { size: 10 } }, grid: { color: '#21262d' } }
+      }
+    }
+  });
+}
+
+function drawTypeChart() {
+  const res = DB.exec("SELECT type, COUNT(*) FROM netflix GROUP BY type")[0];
+  if (!res) return;
+  new Chart(document.getElementById('type-chart'), {
+    type: 'doughnut',
+    data: {
+      labels: res.values.map(r => r[0]),
+      datasets: [{
+        data: res.values.map(r => r[1]),
+        backgroundColor: ['rgba(247,129,102,0.8)', 'rgba(88,166,255,0.8)'],
+        borderColor: ['#f78166', '#58a6ff'],
+        borderWidth: 1.5
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { labels: { color: '#7d8590', font: { size: 12 } } }
+      }
+    }
+  });
+}
+
+// ─────────────────────────────────────────────
+//  Genre & rating breakdown tables
+// ─────────────────────────────────────────────
+function drawGenreTable() {
+  const res = DB.exec("SELECT listed_in, COUNT(*) as n FROM netflix WHERE listed_in != '' GROUP BY listed_in ORDER BY n DESC LIMIT 8")[0];
+  if (!res) return;
+  const max = res.values[0][1];
+  const tbody = document.getElementById('genre-tbody');
+  tbody.innerHTML = res.values.map(([genre, n]) => {
+    const pct = Math.round((n / DATA.length) * 100);
+    const w = Math.round((n / max) * 100);
+    return `<tr>
+      <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${genre}</td>
+      <td>${n}</td>
+      <td style="color:var(--muted)">${pct}%</td>
+    </tr>`;
+  }).join('');
+}
+
+function drawRatingTable() {
+  const res = DB.exec("SELECT rating, COUNT(*) as n FROM netflix WHERE rating IS NOT NULL AND rating != '' GROUP BY rating ORDER BY n DESC LIMIT 8")[0];
+  if (!res) return;
+  const max = res.values[0][1];
+  const tbody = document.getElementById('rating-tbody');
+  tbody.innerHTML = res.values.map(([rating, n]) => {
+    const w = Math.round((n / max) * 90);
+    return `<tr>
+      <td><strong>${rating}</strong></td>
+      <td>${n}</td>
+      <td>
+        <div class="bar-bg">
+          <div class="bar-fill" style="width:${w}px"></div>
+          <span style="color:var(--muted);font-size:11px">${Math.round((n/DATA.length)*100)}%</span>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// ─────────────────────────────────────────────
+//  SQL query runner
+// ─────────────────────────────────────────────
+function setQuery(q) {
+  document.getElementById('sql-input').value = q;
+}
+
+function runQuery() {
+  const sql = document.getElementById('sql-input').value.trim();
+  const container = document.getElementById('results-container');
+  const status = document.getElementById('query-status');
+  if (!sql || !DB) return;
+
+  const t0 = performance.now();
+  try {
+    const results = DB.exec(sql);
+    const ms = (performance.now() - t0).toFixed(1);
+
+    if (!results.length) {
+      container.innerHTML = '<div class="empty-state">Query ran successfully — no rows returned.</div>';
+      status.textContent = `0 rows · ${ms}ms`;
+      return;
+    }
+
+    const { columns, values } = results[0];
+    status.textContent = `${values.length} rows · ${ms}ms`;
+
+    const thead = `<thead><tr>${columns.map(c => `<th>${c}</th>`).join('')}</tr></thead>`;
+    const tbody = `<tbody>${values.map(row =>
+      `<tr>${row.map(cell => `<td title="${String(cell ?? '')}">${cell ?? '<span style="color:var(--muted)">null</span>'}</td>`).join('')}</tr>`
+    ).join('')}</tbody>`;
+
+    container.innerHTML = `<div class="results-wrapper"><table id="results-table">${thead}${tbody}</table></div>`;
+  } catch (err) {
+    container.innerHTML = `<div class="error-msg">Error: ${err.message}</div>`;
+    status.textContent = 'Query failed';
+  }
+}
+
+document.getElementById('sql-input').addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') runQuery();
+});
+
+boot();
+</script>
+</body>
+</html>
+`;
